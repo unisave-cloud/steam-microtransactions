@@ -95,9 +95,27 @@ namespace Unisave.SteamMicrotransactions.Steam.Examples.ClientSideData
 
             guideText.text = "Opening Steam Overlay...\n";
             
-            var flowResult = await this.DoSteamCheckoutFlow(
-                transactionProposal
+            // Inventory delivery must outlive the panel. Only update the
+            // interface below if the original controller is still active.
+            var flowResult = await MonoBehaviourExtensions.DoSteamCheckoutFlow(
+                null, transactionProposal
             );
+
+            if (flowResult.WasSuccess)
+            {
+                await MonoBehaviourExtensions.GiveProductsToPlayerClientSide(
+                    null, flowResult, () =>
+                    {
+                        // The wrapper saves PlayerPrefs together with the
+                        // order marker as soon as this action returns.
+                        int diamonds = PlayerPrefs.GetInt("PlayerDiamonds", 0);
+                        PlayerPrefs.SetInt("PlayerDiamonds", diamonds + 20);
+                    }
+                );
+            }
+
+            if (this == null || !isActiveAndEnabled)
+                return;
 
             // The player just closed the Steam Overlay without paying.
             if (flowResult.WasAborted)
@@ -115,20 +133,7 @@ namespace Unisave.SteamMicrotransactions.Steam.Examples.ClientSideData
                 return;
             }
 
-            // The player finalized the transaction, it has been paid.
-            // Now we need to give products to the player here, client-side:
             guideText.text += "Transaction was successful.\n";
-            guideText.text += "Giving products to the player...\n";
-            
-            // this wrapper reports success and exceptions to server
-            await this.GiveProductsToPlayerClientSide(flowResult, () =>
-            {
-                // give 20 diamonds
-                int playerDiamonds = PlayerPrefs.GetInt("PlayerDiamonds", 0);
-                PlayerPrefs.SetInt("PlayerDiamonds", playerDiamonds + 20);
-                PlayerPrefs.Save();
-            });
-            
             guideText.text += "Done.\n";
             
             UpdateUI();

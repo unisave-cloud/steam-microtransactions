@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Plugins.UnisaveSteamMicrotransactions.Backend.Steam
 {
@@ -56,7 +57,8 @@ namespace Plugins.UnisaveSteamMicrotransactions.Backend.Steam
         public DateTime Time => DateTime.ParseExact(
             time,
             "yyyy-MM-dd'T'HH:mm:ssK",
-            null
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal
         );
         
         /// <summary>

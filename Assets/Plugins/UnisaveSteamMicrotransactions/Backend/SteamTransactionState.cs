@@ -26,7 +26,16 @@ namespace Unisave.SteamMicrotransactions.Steam
         /// The transaction has been authorized by the player (it has been paid)
         /// but the virtual products have not yet been given to the player
         /// </summary>
-        public const string Authorized = "auhorized";
+        public const string Authorized = "authorized";
+
+        // Include both values when filtering raw documents from older games.
+        public const string LegacyAuthorized = "auhorized";
+
+        public static bool IsAuthorized(string state)
+            => state == Authorized || state == LegacyAuthorized;
+
+        internal static string Normalize(string state)
+            => state == LegacyAuthorized ? Authorized : state;
 
         /// <summary>
         /// The transaction has been aborted by the player (the player left the

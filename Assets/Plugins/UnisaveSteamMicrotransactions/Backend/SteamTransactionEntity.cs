@@ -12,11 +12,19 @@ namespace Unisave.SteamMicrotransactions.Steam
     [EntityCollectionName("steam_microtransactions")]
     public class SteamTransactionEntity : Entity
     {
+        // Unisave serializes fields directly. Keep the existing document
+        // keys and read old spellings without rewriting historical records.
+        [SerializeAs(nameof(State))]
+        private string state = SteamTransactionState.BeingPrepared;
+
         /// <summary>
         /// State of the transaction
         /// </summary>
-        public string State { get; set; }
-            = SteamTransactionState.BeingPrepared;
+        public string State
+        {
+            get => SteamTransactionState.Normalize(state);
+            set => state = SteamTransactionState.Normalize(value);
+        }
 
         /// <summary>
         /// SteamID of the player that initiated the transaction
@@ -88,12 +96,19 @@ namespace Unisave.SteamMicrotransactions.Steam
         /// </summary>
         public JsonObject Exception { get; set; }
         
+        [SerializeAs(nameof(StateBeforeException))]
+        private string stateBeforeException;
+
         /// <summary>
         /// What the value of the State field was, when the exception
         /// was raised. Because exception transitions the state to "exception".
         /// Null if no exception occured.
         /// </summary>
-        public string StateBeforeException { get; set; }
+        public string StateBeforeException
+        {
+            get => SteamTransactionState.Normalize(stateBeforeException);
+            set => stateBeforeException = SteamTransactionState.Normalize(value);
+        }
         
         /// <summary>
         /// The value that represents this transaction (this order),

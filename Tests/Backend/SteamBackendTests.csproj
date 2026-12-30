@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Plugins/UnisaveSteamMicrotransactions/Backend/**/*.cs" />
+    <Reference Include="$(UnisaveFrameworkDir)/UnisaveFramework.dll" />
+    <Reference Include="$(UnisaveFrameworkDir)/LightJson.dll" />
+    <Reference Include="$(UnisaveFrameworkDir)/UnityEngine.dll" />
+    <Reference Include="$(UnisaveFrameworkDir)/UnisaveJWT.dll" />
+    <Reference Include="$(UnisaveFrameworkDir)/Owin.dll" />
+    <Reference Include="$(UnisaveFrameworkDir)/Microsoft.Owin.dll" />
+  </ItemGroup>
+</Project>

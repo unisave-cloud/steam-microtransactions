@@ -52,29 +52,71 @@ namespace Unisave.SteamMicrotransactions.Steam
 
         public async Task RunAsync(CancellationToken cancellationToken)
         {
-            // this value sweeps across time from past to present
-            DateTime processedUntil = DateTime.UtcNow.Subtract(
+            // Steam can repeat records at the start of the requested second.
+            DateTime cursor = DateTime.UtcNow.Subtract(
                 TimeSpan.FromDays(config.ReconcileTransactionsYoungerThanDays)
             );
+            cursor = cursor.AddTicks(-(cursor.Ticks % TimeSpan.TicksPerSecond));
+            var seenAtCursor = new HashSet<string>(StringComparer.Ordinal);
+            const int maxStationaryPages = 3;
+            int stationaryPages = 0;
 
             while (true)
             {
-                // call GetReport API from that time and retrieve results
+                cancellationToken.ThrowIfCancellationRequested();
                 List<ReportOrder> orders = await steamApi.GetReport(
                     type: "GAMESALES",
-                    time: processedUntil,
+                    time: cursor,
                     maxResults: 1_000,
                     cancellationToken: cancellationToken
                 );
-                
-                // check cancellation
                 cancellationToken.ThrowIfCancellationRequested();
-                
-                // write the fetched data into the database
-                JsonValue jsonOrders = Serializer.ToJson(
+                if (orders.Count == 0)
+                    return;
+
+                // A short page may still have a successor. Use its maximum
+                // time, even if the records arrived out of order.
+                DateTime latest = cursor;
+                var times = new DateTime[orders.Count];
+                for (int i = 0; i < orders.Count; i++)
+                {
+                    times[i] = orders[i].Time;
+                    if (times[i] > latest)
+                        latest = times[i];
+                }
+
+                // Remember only the boundary. Compare the full stored row
+                // so a same-second refund or item update is still applied.
+                var seenAtLatest = latest == cursor
+                    ? seenAtCursor
+                    : new HashSet<string>(StringComparer.Ordinal);
+                var rows = Serializer.ToJson(
                     orders,
                     SerializationContext.ServerToServerStorage
-                );
+                ).AsJsonArray;
+                var jsonOrders = new JsonArray();
+                for (int i = 0; i < orders.Count; i++)
+                {
+                    if (times[i] < cursor)
+                        continue;
+                    if (times[i] == cursor && !seenAtCursor.Add(rows[i].ToString()))
+                        continue;
+                    if (times[i] == latest && latest > cursor &&
+                        !seenAtLatest.Add(rows[i].ToString()))
+                        continue;
+
+                    jsonOrders.Add(rows[i]);
+                }
+
+                if (jsonOrders.Count == 0)
+                {
+                    // A single repeated last row is the usual end of a report.
+                    if (orders.Count > 1 || times[0] < cursor)
+                        Console.WriteLine("[SteamMTX] GetReport stopped at a repeated or stale page.");
+                    return;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
                 JsonValue jsonNow = Serializer.ToJson(
                     DateTime.UtcNow,
                     SerializationContext.ServerToServerStorage
@@ -104,13 +146,22 @@ namespace Unisave.SteamMicrotransactions.Steam
                     cancellationToken.ThrowIfCancellationRequested();
                 }
                 
-                // if there is only one or no result, break the loop
-                // (one item will result in us fetching it again next iteration)
-                if (orders.Count <= 1)
-                    break;
-
-                // advance the processedUntil to the time of the last result
-                processedUntil = orders[orders.Count - 1].Time;
+                if (latest > cursor)
+                {
+                    cursor = latest;
+                    seenAtCursor = seenAtLatest;
+                    stationaryPages = 0;
+                }
+                else if (++stationaryPages >= maxStationaryPages)
+                {
+                    // Never skip ahead by a second. A later scheduler tick
+                    // will rescan the configured reconciliation window.
+                    Console.WriteLine(
+                        $"[SteamMTX] GetReport stopped after {stationaryPages} pages " +
+                        "without time progress."
+                    );
+                    return;
+                }
             }
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using LightJson;
@@ -171,7 +172,7 @@ namespace Unisave.SteamMicrotransactions.Steam.Steam
                         ["key"] = config.SteamPublisherKey,
                         ["appid"] = config.SteamAppId,
                         ["type"] = type,
-                        ["time"] = time.ToString("yyyy-MM-dd'T'HH:mm:ssK"),
+                        ["time"] = time.ToString("yyyy-MM-dd'T'HH:mm:ssK", CultureInfo.InvariantCulture),
                         ["maxresults"] = maxResults.ToString()
                     }
                 );
